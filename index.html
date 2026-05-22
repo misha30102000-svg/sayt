@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VK Music Player</title>
+    <!-- Шрифт Inter для идеального отображения текста -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --vk-orange: #ff5500; /* Сохраняем красивый оранжевый неон */
+            --vk-orange-glow: rgba(255, 85, 0, 0.5);
+            --bg-dark: #0a0a0c;
+            --panel-dark: #121215;
+            --text-main: #f4f4f5;
+            --text-muted: #71717a;
+            --border-color: #202024;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #24140e 0%, var(--bg-dark) 80%);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .player-container {
+            background-color: var(--panel-dark);
+            width: 430px;
+            border-radius: 28px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255,255,255,0.05);
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            backdrop-filter: blur(20px);
+            transition: transform 0.3s ease;
+        }
+
+        /* Поиск в стиле VK */
+        .search-box {
+            display: flex;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 6px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+
+        .search-box:focus-within {
+            border-color: var(--vk-orange);
+            box-shadow: 0 0 12px rgba(255, 85, 0, 0.2);
+        }
+
+        .search-box input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: 400;
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-box button {
+            background-color: var(--vk-orange);
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .search-box button:hover {
+            background-color: #ff6a1a;
+            box-shadow: 0 0 15px var(--vk-orange-glow);
+            transform: translateY(-1px);
+        }
+
+        .search-box button:active {
+            transform: translateY(1px);
+        }
+
+        /* Виниловый диск */
+        .track-info-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .vinyl-wrapper {
+            width: 160px;
+            height: 160px;
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .vinyl-disk {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #27272a 35%, #09090b 36%, #151518 70%);
+            border-radius: 50%;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: transform 0.5s ease;
+        }
+
+        /* Центр винила */
+        .vinyl-disk::before {
+            content: '';
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            background-color: var(--vk-orange);
+            border-radius: 50%;
+            border: 5px solid #0f0f10;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* Дорожки на пластинке */
+        .vinyl-disk::after {
+            content: '';
+            position: absolute;
+            top: 6px; left: 6px; right: 6px; bottom: 6px;
+            border-radius: 50%;
+            border: 1px dashed rgba(255, 255, 255, 0.04);
+            pointer-events: none;
+        }
+
+        /* Анимация вращения */
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .playing .vinyl-disk {
+            animation: spin 6s linear infinite;
+        }
+
+        .track-meta {
+            width: 100%;
+        }
+
+        .track-title {
+            font-size: 19px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.3px;
+        }
+
+        .track-artist {
+            font-size: 14px;
+            color: var(--vk-orange);
+            font-weight: 500;
+            text-shadow: 0 0 10px rgba(255, 85, 0, 0.1);
+        }
+
+        /* ИНТЕРАКТИВНЫЙ ПРОГРЕСС-БАР И ХРОНОЛОГИЯ */
+        .timeline-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: relative;
+        }
+
+        .progress-bar-bg {
+            background-color: #202024;
+            height: 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            width: 100%;
+            transition: height 0.2s ease;
+        }
+
+        .progress-bar-bg:hover {
+            height: 8px;
+        }
+
+        .progress-bar-fill {
+            background: linear-gradient(90deg, var(--vk-orange) 0%, #ff8c00 100%);
+            height: 100%;
+            width: 0%;
+            border-radius: 4px;
+            position: relative;
+            box-shadow: 0 0 10px var(--vk-orange-glow);
+            transition: width 0.1s linear;
+        }
+
+        /* Светящийся бегунок */
+        .progress-bar-handle {
+            position: absolute;
+            right: -7px;
+            top: 50%;
+transform: translateY(-50%) scale(0);
+            width: 14px;
+            height: 14px;
+            background-color: var(--text-main);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--vk-orange), 0 2px 5px rgba(0,0,0,0.5);
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .progress-bar-bg:hover .progress-bar-handle {
+            transform: translateY(-50%) scale(1);
+        }
+
+        /* Красивая всплывающая подсказка времени (Tooltip) */
+        .time-tooltip {
+            position: absolute;
+            bottom: 24px;
+            transform: translateX(-50%) scale(0.8);
+            background: #27272a;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 1px solid #3f3f46;
+        }
+
+        .progress-bar-bg:hover ~ .time-tooltip {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        .time-stamps {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+        }
+
+        /* КНОПКИ УПРАВЛЕНИЯ С АНИМАЦИЯМИ */
+        .controls-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 26px;
+        }
+
+        .control-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .control-btn:hover {
+            color: var(--text-main);
+            transform: scale(1.1);
+        }
+
+        .control-btn:active {
+            transform: scale(0.92);
+        }
+
+        .btn-prev-next svg {
+            width: 26px;
+            height: 26px;
+        }
+
+        /* Анимированная кнопка PLAY с пульсацией */
+        .btn-play-pause {
+            background-color: var(--vk-orange);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            box-shadow: 0 6px 20px var(--vk-orange-glow);
+        }
+
+        .btn-play-pause:hover {
+            transform: scale(1.08);
+            background-color: #ff6a1a;
+            box-shadow: 0 8px 25px rgba(255, 85, 0, 0.7);
+        }
+
+        .btn-play-pause:active {
+            transform: scale(0.94);
+        }
+
+        .btn-play-pause svg {
+            width: 30px;
+            height: 30px;
+            fill: currentColor;
+            transition: transform 0.2s ease;
+        }
+
+        /* Слайдер громкости */
+        .volume-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 0 20px;
+        }
+
+        .volume-icon {
+            color: var(--text-muted);
+            width: 20px;
+            height: 20px;
+            transition: color 0.2s ease;
+        }
+
+        .volume-slider {
+            flex: 1;
+            height: 4px;
+            background: #202024;
+            border-radius: 2px;
+            position: relative;
+            cursor: pointer;
+            max-width: 140px;
+            transition: height 0.2s ease;
+        }
+
+        .volume-slider:hover {
+            height: 6px;
+        }
+
+        .volume-fill {
+            height: 100%;
+            background-color: var(--text-muted);
+            width: 80%;
+            border-radius: 2px;transition: background-color 0.2s ease;
+        }
+
+        .volume-slider:hover .volume-fill {
+            background-color: var(--vk-orange);
+        }
+
+        /* СПИСОК ТРЕКОВ */
+        .playlist {
+            max-height: 200px;
+            overflow-y: auto;
+            border-top: 1px solid var(--border-color);
+            padding-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        /* Скроллбар */
+        .playlist::-webkit-scrollbar {
+            width: 6px;
+        }
+        .playlist::-webkit-scrollbar-thumb {
+            background-color: var(--border-color);
+            border-radius: 4px;
+        }
+
+        .track-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+
+        .track-row:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+            transform: translateX(2px);
+        }
+
+        .track-row.active {
+            background-color: rgba(255, 85, 0, 0.08);
+            border-color: rgba(255, 85, 0, 0.2);
+        }
+
+        .track-row.active .row-title {
+            color: var(--vk-orange);
+            font-weight: 600;
+        }
+
+        .row-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            overflow: hidden;
+            width: 80%;
+        }
+
+        .row-title {
+            font-size: 14px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .row-artist {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .row-duration {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body>
+
+<div class="player-container" id="playerContainer">
+    <!-- Поиск VK -->
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Поиск музыки ВКонтакте..." onkeydown="if(event.key==='Enter') searchTracks()">
+        <button onclick="searchTracks()">Искать в VK</button>
+    </div>
+
+    <!-- Виниловый плеер -->
+    <div class="track-info-card">
+        <div class="vinyl-wrapper">
+            <div class="vinyl-disk"></div>
+        </div>
+        <div class="track-meta">
+            <div class="track-title" id="currentTitle">Выберите песню</div>
+            <div class="track-artist" id="currentArtist">VK Music Player</div>
+        </div>
+    </div>
+
+    <!-- Интерактивный прогресс-бар -->
+    <div class="timeline-container">
+        <div class="progress-bar-bg" id="progressBarBg" onclick="seek(event)" onmousemove="updateTooltip(event)" onmouseleave="hideTooltip()">
+            <div class="progress-bar-fill" id="progressBarFill">
+                <div class="progress-bar-handle"></div>
+            </div>
+        </div>
+        <div class="time-tooltip" id="timeTooltip">0:00</div>
+        <div class="time-stamps">
+            <span id="currentTime">0:00</span>
+            <span id="totalTime">0:00</span>
+        </div>
+    </div>
+
+    <!-- Кнопки управления -->
+    <div class="controls-row">
+        <button class="control-btn btn-prev-next" onclick="playPrev()" title="Предыдущий трек">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button class="control-btn btn-play-pause" id="playBtn" onclick="togglePlay()" title="Воспроизведение/Пауза">
+            <svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="control-btn btn-prev-next" onclick="playNext()" title="Следующий трек">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6zm9-12h2v12h-2z"/></svg>
+        </button>
+    </div>
+
+    <!-- Регулятор громкости -->
+    <div class="volume-container">
+        <svg class="volume-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <div class="volume-slider" id="volumeSlider" onclick="changeVolume(event)">
+            <div class="volume-fill" id="volumeFill"></div>
+        </div>
+    </div>
+
+    <!-- Плейлист VK -->
+    <div class="playlist" id="playlist">
+        <div style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 25px;">Введите запрос и нажмите «Искать в VK»</div>
+    </div>
+</div>
+
+<audio id="audioPlayer"></audio>
+
+<script>
+    const player = document.getElementById('audioPlayer');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playerContainer = document.getElementById('playerContainer');
+    
+    const progressBarFill = document.getElementById('progressBarFill');
+    const progressBarBg = document.getElementById('progressBarBg');
+    const currentTimeEl = document.getElementById('currentTime');
+    const totalTimeEl = document.getElementById('totalTime');
+    const timeTooltip = document.getElementById('timeTooltip');
+    
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeFill = document.getElementById('volumeFill');
+
+    let tracksList = [];
+    let currentTrackIndex = -1;
+
+    // Поиск треков через бэкенд
+    async function searchTracks() {
+        const query = document.getElementById('searchInput').value.trim();
+        if (!query) return;
+
+        const playlistDiv = document.getElementById('playlist');
+        playlistDiv.innerHTML = '<div style="text-align: center; padding: 25px; color: var(--text-muted); font-size: 13px;">Поиск в VK...</div>';
+
+        try {
+            // Маршрут остается прежним (/search_vk_music)
+            const response = await fetch(`http://localhost:8000/search_vk_music?q=${encodeURIComponent(query)}`);
+            const data = await response.json();
+
+            if (data.status === 'success' && data.tracks.length > 0) {
+                tracksList = data.tracks;
+                renderPlaylist();
+            } else {
+                playlistDiv.innerHTML = '<div style="text-align: center; padding: 25px; color: var(--text-muted); font-size: 13px;">Ничего не найдено в VK.</div>';
+            }
+        } catch (e) {
+            playlistDiv.innerHTML = '<div style="text-align: center; padding: 25px; color: var(--text-muted); font-size: 13px;">Ошибка соединения. Запустите VK.py!</div>';
+        }
+    }
+
+    // Отрисовка плейлиста
+    function renderPlaylist() {
+        const playlistDiv = document.getElementById('playlist');
+        playlistDiv.innerHTML = '';
+
+        tracksList.forEach((track, index) => {
+            const row = document.createElement('div');
+            row.className = `track-row ${index === currentTrackIndex ? 'active' : ''}`;
+            row.id = `track-${index}`;
+            row.onclick = () => selectTrack(index);
+
+            row.innerHTML = `
+                <div class="row-info">
+                    <div class="row-title">${track.title}</div>
+                    <div class="row-artist">${track.artist}</div>
+                </div><div class="row-duration">${formatTime(track.duration)}</div>
+            `;
+            playlistDiv.appendChild(row);
+        });
+    }
+
+    // Выбор трека
+    function selectTrack(index) {
+        if (index < 0 || index >= tracksList.length) return;
+        
+        currentTrackIndex = index;
+        const track = tracksList[currentTrackIndex];
+
+        document.querySelectorAll('.track-row').forEach(row => row.classList.remove('active'));
+        const activeRow = document.getElementById(`track-${index}`);
+        if (activeRow) activeRow.classList.add('active');
+
+        document.getElementById('currentTitle').innerText = track.title;
+        document.getElementById('currentArtist').innerText = track.artist;
+
+        player.src = track.url;
+        player.play();
+    }
+
+    // Кнопка Play/Pause
+    function togglePlay() {
+        if (player.src === "" && tracksList.length > 0) {
+            selectTrack(0);
+            return;
+        }
+
+        if (player.paused) {
+            player.play();
+        } else {
+            player.pause();
+        }
+    }
+
+    player.addEventListener('play', () => {
+        playerContainer.classList.add('playing');
+        playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+    });
+
+    player.addEventListener('pause', () => {
+        playerContainer.classList.remove('playing');
+        playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+    });
+
+    function playNext() {
+        if (tracksList.length === 0) return;
+        let nextIndex = currentTrackIndex + 1;
+        if (nextIndex >= tracksList.length) nextIndex = 0;
+        selectTrack(nextIndex);
+    }
+
+    function playPrev() {
+        if (tracksList.length === 0) return;
+        let prevIndex = currentTrackIndex - 1;
+        if (prevIndex < 0) prevIndex = tracksList.length - 1;
+        selectTrack(prevIndex);
+    }
+
+    player.addEventListener('ended', () => {
+        playNext();
+    });
+
+    // Изменение времени и прогресс-бара
+    player.addEventListener('timeupdate', () => {
+        if (isNaN(player.duration)) return;
+        const percent = (player.currentTime / player.duration) * 100;
+        progressBarFill.style.width = `${percent}%`;
+        currentTimeEl.innerText = formatTime(player.currentTime);
+    });
+
+    player.addEventListener('loadedmetadata', () => {
+        totalTimeEl.innerText = formatTime(player.duration);
+    });
+
+    // Перемотка трека по клику
+    function seek(event) {
+        if (player.src === "" || isNaN(player.duration)) return;
+        const rect = progressBarBg.getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        const percentage = clickX / rect.width;
+        player.currentTime = percentage * player.duration;
+    }
+
+    // ЭФФЕКТ ДЛЯ ПЕРЕМОТКИ: Всплывающий таймер при наведении на полосу
+    function updateTooltip(event) {
+        if (player.src === "" || isNaN(player.duration)) return;
+        const rect = progressBarBg.getBoundingClientRect();
+        const hoverX = event.clientX - rect.left;
+        const percentage = hoverX / rect.width;
+        
+        // Считаем время под курсором
+        const hoverTime = percentage * player.duration;
+        timeTooltip.innerText = formatTime(hoverTime);
+        
+        // Позиционируем подсказку над курсором
+        timeTooltip.style.left = `${hoverX}px`;
+    }
+
+    function hideTooltip() {
+        timeTooltip.style.left = `-9999px`; // Убираем подсказку за экран
+    }
+
+    // Регулировка громкости
+    function changeVolume(event) {
+        const rect = volumeSlider.getBoundingClientRect();
+        const clickX = event.clientX - rect.left;
+        let percentage = clickX / rect.width;
+        
+        if (percentage < 0) percentage = 0;
+        if (percentage >1) percentage = 1;
+
+        player.volume = percentage;
+        volumeFill.style.width = `${percentage * 100}%`;
+    }
+
+    function formatTime(secs) {
+        if (isNaN(secs)) return "0:00";
+        const minutes = Math.floor(secs / 60);
+        const seconds = Math.floor(secs % 60);
+        return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+    }
+</script>
+
+</body>
+</html>

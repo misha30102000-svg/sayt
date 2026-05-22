@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VK Music Player</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e1e2f, #121212);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .player-container {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(15px);
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+            text-align: center;
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .search-area {
+            display: flex;
+            margin-bottom: 25px;
+        }
+        .search-area input {
+            flex-grow: 1;
+            padding: 12px 15px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            margin-right: 10px;
+        }
+        .search-area button {
+            padding: 12px 20px;
+            background: #2196F3; /* Blue */
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .search-area button:hover {
+            background: #1976D2;
+        }
+        .cover {
+            width: 200px;
+            height: 200px;
+            background: #444;
+            margin: 0 auto 20px;
+            border-radius: 15px;
+            background-image: url('https://via.placeholder.com/200?text=No+Cover');
+            background-size: cover;
+            background-position: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+        h2 { margin: 15px 0 5px; font-size: 1.4rem; color: #E0E0E0; }
+        p { color: #B0B0B0; font-size: 1rem; margin-bottom: 25px; }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            align-items: center;
+            margin-top: 25px;
+        }
+        button.control-btn {
+            background: none;
+            border: none;
+            color: #E0E0E0;
+            font-size: 1.8rem;
+            cursor: pointer;
+            transition: transform 0.2s, color 0.2s;
+            padding: 5px;
+        }
+        button.control-btn:hover {
+            transform: scale(1.15);
+            color: #2196F3;
+        }
+        #playBtn { font-size: 3.5rem; color: #2196F3; }
+        #playBtn:hover { transform: scale(1.1); color: #1976D2; }
+
+        .progress-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+            font-size: 0.85rem;
+            color: #B0B0B0;
+        }
+        .progress-container {
+            flex-grow: 1;
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            cursor: pointer;
+            position: relative;
+        }
+        .progress {
+            width: 0%;
+            height: 100%;
+            background: #2196F3;
+            border-radius: 5px;
+        }
+        #volumeSlider {
+            width: 80px;
+            margin-left: 15px;
+            -webkit-appearance: none;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            height: 6px;
+            outline: none;
+        }
+        #volumeSlider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #2196F3;
+            cursor: pointer;
+        }
+
+        .track-list {
+            margin-top: 30px;
+            max-height: 250px;
+            overflow-y: auto;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 15px;
+        }
+        .track-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.9rem;
+        }
+        .track-item:hover {
+            background: rgba(255,255,255,0.15);
+        }
+        .track-item.active {
+            background: rgba(33, 150, 243, 0.3);
+            border: 1px solid #2196F3;
+        }
+        .track-item-info {
+            text-align: left;
+            flex-grow: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .track-item-duration {
+            margin-left: 10px;
+            color: #A0A0A0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="player-container">
+    <div class="search-area">
+        <input type="text" id="searchInput" placeholder="Поиск музыки в ВК..." onkeyup="if(event.keyCode===13) searchMusic()">
+        <button onclick="searchMusic()">Искать</button>
+    </div>
+
+    <div class="cover" id="trackCover"></div>
+    <h2 id="trackTitle">Название трека</h2>
+    <p id="trackArtist">Исполнитель</p>
+
+    <div class="progress-area">
+        <span id="currentTime">0:00</span>
+        <div class="progress-container" id="progressContainer">
+            <div class="progress" id="progress"></div>
+        </div>
+        <span id="duration">0:00</span>
+        <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="1">
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" onclick="prevTrack()">⏮️</button>
+        <button class="control-btn" id="playBtn" onclick="togglePlay()">▶️</button>
+        <button class="control-btn" onclick="nextTrack()">⏭️</button>
+    </div>
+
+    <div class="track-list" id="trackList">
+        <!-- Список треков будет здесь -->
+    </di
+[20.05.2026 19:53] ChatGPT | Nano Banana: v>
+</div>
+
+<audio id="audio"></audio>
+
+<script>
+const PROXY_SERVER_URL = "http://localhost:8000";
+
+const audio = document.getElementById('audio');
+const playBtn = document.getElementById('playBtn');
+const trackTitle = document.getElementById('trackTitle');
+const trackArtist = document.getElementById('trackArtist');
+const trackCover = document.getElementById('trackCover');
+const progress = document.getElementById('progress');
+const progressContainer = document.getElementById('progressContainer');
+const currentTimeSpan = document.getElementById('currentTime');
+const durationSpan = document.getElementById('duration');
+const searchInput = document.getElementById('searchInput');
+const trackListDiv = document.getElementById('trackList');
+const volumeSlider = document.getElementById('volumeSlider');
+
+let currentTracksList = [];
+let currentTrackIndex = -1;
+
+function formatTime(seconds) {
+    const min = Math.floor(seconds / 60);
+    const sec = Math.floor(seconds % 60);
+    return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+}
+
+function loadTrack(index) {
+    if (index < 0 || index >= currentTracksList.length) return;
+    currentTrackIndex = index;
+    const track = currentTracksList[currentTrackIndex];
+
+    trackTitle.innerText = track.title;
+    trackArtist.innerText = track.artist;
+    trackCover.style.backgroundImage = 'url("https://via.placeholder.com/200?text=VK+Music")';
+    audio.src = `${PROXY_SERVER_URL}/stream_vk_music/${track.id}`;
+    updateTrackListUI();
+}
+
+function togglePlay() {
+    if (audio.paused) {
+        if (currentTrackIndex === -1 && currentTracksList.length > 0) loadTrack(0);
+        if (audio.src) {
+            audio.play();
+            playBtn.innerText = "⏸️";
+        }
+    } else {
+        audio.pause();
+        playBtn.innerText = "▶️";
+    }
+}
+
+function nextTrack() {
+    if (currentTracksList.length === 0) return;
+    let nextIndex = (currentTrackIndex + 1) % currentTracksList.length;
+    loadTrack(nextIndex);
+    audio.play();
+    playBtn.innerText = "⏸️";
+}
+
+function prevTrack() {
+    if (currentTracksList.length === 0) return;
+    let prevIndex = (currentTrackIndex - 1 + currentTracksList.length) % currentTracksList.length;
+    loadTrack(prevIndex);
+    audio.play();
+    playBtn.innerText = "⏸️";
+}
+
+audio.addEventListener('timeupdate', () => {
+    if (!isNaN(audio.duration)) {
+        const pct = (audio.currentTime / audio.duration) * 100;
+        progress.style.width = pct + "%";
+        currentTimeSpan.innerText = formatTime(audio.currentTime);
+                durationSpan.innerText = formatTime(audio.duration);
+    } else {
+        currentTimeSpan.innerText = "0:00";
+        durationSpan.innerText = "0:00";
+    }
+});
+
+audio.addEventListener('ended', nextTrack);
+
+progressContainer.addEventListener('click', (e) => {
+    const width = progressContainer.clientWidth;
+    const clickX = e.offsetX;
+    const duration = audio.duration;
+    if (!isNaN(duration)) audio.currentTime = (clickX / width) * duration;
+});
+
+volumeSlider.addEventListener('input', (e) => {
+    audio.volume = e.target.value;
+});
+
+async function searchMusic() {
+    const query = searchInput.value.trim();
+    if (!query) return;
+
+    trackTitle.innerText = "Поиск...";
+    trackArtist.innerText = "";
+    playBtn.innerText = "▶️";
+    audio.pause();
+    audio.currentTime = 0;
+    progress.style.width = "0%";
+    currentTimeSpan.innerText = "0:00";
+    durationSpan.innerText = "0:00";
+
+    currentTracksList = [];
+    currentTrackIndex = -1;
+    trackListDiv.innerHTML = '<div style="color:#aaa;padding:20px;">Загрузка...</div>';
+
+    try {
+        const response = await fetch(`${PROXY_SERVER_URL}/search_vk_music?q=${encodeURIComponent(query)}`);
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        const data = await response.json();
+
+        if (data.status === "success" && data.tracks && data.tracks.length > 0) {
+            currentTracksList = data.tracks;
+            updateTrackListUI();
+            loadTrack(0);
+            togglePlay();
+        } else {
+            trackListDiv.innerHTML = '<div style="color:#aaa;padding:20px;">Треки не найдены.</div>';
+            trackTitle.innerText = "Не найдено";
+            trackArtist.innerText = "";
+        }
+    } catch (error) {
+        console.error("Ошибка поиска музыки:", error);
+        trackListDiv.innerHTML = '<div style="color:red;padding:20px;">Ошибка сервера.</div>';
+        trackTitle.innerText = "Ошибка";
+        trackArtist.innerText = "Проверьте консоль";
+    }
+}
+
+function updateTrackListUI() {
+    trackListDiv.innerHTML = '';
+    currentTracksList.forEach((track, index) => {
+        const trackItem = document.createElement('div');
+        trackItem.classList.add('track-item');
+        if (index === currentTrackIndex) trackItem.classList.add('active');
+        trackItem.dataset.index = index;
+        trackItem.onclick = () => { loadTrack(index); togglePlay(); };
+
+        const infoDiv = document.createElement('div');
+        infoDiv.classList.add('track-item-info');
+        infoDiv.innerHTML = `<strong>${track.title}</strong><br>${track.artist}`;
+
+        const durationSpan = document.createElement('span');
+        durationSpan.classList.add('track-item-duration');
+        durationSpan.innerText = formatTime(track.duration || 0);
+
+        trackItem.appendChild(infoDiv);
+        trackItem.appendChild(durationSpan);
+        trackListDiv.appendChild(trackItem);
+    });
+}
+
+window.onload = () => {
+    audio.volume = volumeSlider.value || 1;
+    trackTitle.innerText = "Готов к работе";
+    trackArtist.innerText = "Ищи музыку в ВК!";
+};
+</script>
+</body>
+</html>
